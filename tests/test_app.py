@@ -120,6 +120,9 @@ class AndroidDetectiveTests(unittest.TestCase):
         data = res.get_json()
         self.assertTrue(data["is_malware"])
         self.assertGreater(data["malware_probability"], 0.5)
+        self.assertIn("xai", data)
+        self.assertTrue(len(data["xai"]["top_risk_drivers"]) > 0)
+        self.assertIn("Malware", data["xai"]["ai_summary"])
 
     def test_scan_synthetic_apk(self):
         apk_buf = _build_synthetic_apk()
@@ -139,6 +142,8 @@ class AndroidDetectiveTests(unittest.TestCase):
         self.assertIn("192.168.1.50", data["static_analysis"]["ips"])
         self.assertIn("lib/arm64-v8a/libpayload.so", data["static_analysis"]["native_libs"])
         self.assertTrue(data["static_analysis"]["app_icon"].startswith("data:image/png;base64,"))
+        self.assertIn("xai", data)
+        self.assertTrue(bool(data["xai"]["ai_summary"]))
 
 
 if __name__ == "__main__":

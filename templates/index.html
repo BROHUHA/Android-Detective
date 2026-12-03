@@ -117,6 +117,21 @@
         </div>
         <div class="meta-grid" id="scan-meta"></div>
 
+        <div class="xai-panel" id="scan-xai-panel">
+          <div class="card-title">explainable ai (xai) — why the model decided this</div>
+          <p class="xai-summary" id="scan-xai-summary"></p>
+          <div class="xai-cols">
+            <div>
+              <div class="xai-col-title risk">risk drivers (pushing toward malware)</div>
+              <div id="scan-xai-risk"></div>
+            </div>
+            <div>
+              <div class="xai-col-title safe">benign drivers (pushing toward safe)</div>
+              <div id="scan-xai-safe"></div>
+            </div>
+          </div>
+        </div>
+
         <div style="margin-bottom: 18px;">
           <div class="card-title">permission risk categories</div>
           <div class="cat-grid" id="perm-categories"></div>

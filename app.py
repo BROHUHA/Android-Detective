@@ -1,10 +1,12 @@
 import os
 import tempfile
+import pandas as pd
 from flask import Flask, jsonify, render_template, request
 from werkzeug.utils import secure_filename
 
 from DroidDetective import APK_Analyser
 from android_detective.static_analyzer import analyze_apk_static, extract_apk_icon_from_stream
+from android_detective.xai import build_ai_summary, explain_random_forest
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "apk_malware.model")
@@ -79,6 +81,19 @@ def scan_apk():
         static_report = analyze_apk_static(tmp_path)
         permissions = apk_data.get("permissions") or []
 
+        vec = analyser.apk_variables_to_df_friendly_list({"permissions": permissions}, is_malware=None)
+        sample_df = pd.DataFrame([vec], columns=FEATURE_COLS)
+        xai = explain_random_forest(analyser.model, FEATURE_COLS, sample_df)
+        is_mal = bool(int(result) == 1)
+        mal_prob = apk_data.get("malware_probability", 0.0)
+        xai["ai_summary"] = build_ai_summary(
+            is_mal,
+            mal_prob,
+            xai,
+            suspicious_apis=static_report.get("suspicious_apis"),
+            security_flags=apk_data.get("security_flags"),
+        )
+
         known_perms = []
         custom_perms = []
         for p in permissions:
@@ -109,6 +124,7 @@ def scan_apk():
                 "security_flags": apk_data.get("security_flags", {}),
                 "intent_actions": apk_data.get("intent_actions", []),
                 "static_analysis": static_report,
+                "xai": xai,
                 "permissions_count": len(permissions),
                 "known_permissions": known_perms,
                 "custom_permissions": custom_perms,
@@ -138,6 +154,12 @@ def simulate():
     ]
     matched.sort(key=lambda x: x["weight"], reverse=True)
     pred["matched_permissions"] = matched
+
+    vec = analyser.apk_variables_to_df_friendly_list({"permissions": permissions}, is_malware=None)
+    sample_df = pd.DataFrame([vec], columns=FEATURE_COLS)
+    xai = explain_random_forest(analyser.model, FEATURE_COLS, sample_df)
+    xai["ai_summary"] = build_ai_summary(pred["is_malware"], pred["malware_probability"], xai)
+    pred["xai"] = xai
     return jsonify(pred)
 
 

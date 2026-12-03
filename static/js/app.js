@@ -256,6 +256,30 @@ function renderScanResult(data) {
     <div class="meta-item"><div class="meta-k">${k}</div><div class="meta-v">${v}</div></div>
   `).join("");
 
+  const xai = data.xai || {};
+  document.getElementById("scan-xai-summary").textContent = xai.ai_summary || "";
+  const renderDriverRows = (list, isRisk) => {
+    if (!list || !list.length) {
+      return `<span style="color:var(--cream-dim); font-size:0.8rem;">None</span>`;
+    }
+    const maxAbs = Math.max(...list.map(d => Math.abs(d.contribution)), 0.01);
+    return list.map(d => {
+      const pct = ((Math.abs(d.contribution) / maxAbs) * 100).toFixed(1);
+      const valPct = (d.contribution * 100).toFixed(1);
+      const sign = d.contribution > 0 ? "+" : "";
+      const label = d.feature.replace("android.permission.", "");
+      return `
+        <div class="xai-row">
+          <div class="xai-feat" title="${d.feature} (value: ${d.value})">${label}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${isRisk ? "var(--red-bright)" : "var(--safe)"};"></div></div>
+          <div style="text-align:right; color:${isRisk ? "#fca5a5" : "#86efac"}; font-variant-numeric:tabular-nums;">${sign}${valPct}%</div>
+        </div>
+      `;
+    }).join("");
+  };
+  document.getElementById("scan-xai-risk").innerHTML = renderDriverRows(xai.top_risk_drivers, true);
+  document.getElementById("scan-xai-safe").innerHTML = renderDriverRows(xai.top_safe_drivers, false);
+
   const allPermNames = [
     ...(data.known_permissions || []).map(p => p.name),
     ...(data.custom_permissions || [])
