@@ -21,8 +21,36 @@ pip install -r REQUIREMENTS.txt
 
 DroidDetective has been tested on both Windows 10 and Ubuntu 18.0 LTS.
 
+## Web UI & Project Structure
+
+```
+├── app.py                        # Flask API & web server
+├── DroidDetective.py             # CLI & Random Forest analyzer
+├── android_detective/            # Core static & ML modules
+│   ├── axml_parser.py            # Pure-Python AndroidManifest.xml parser
+│   ├── model_compat.py           # scikit-learn 1.0.x -> 1.9.x model loader
+│   └── static_analyzer.py        # DEX APIs, URLs/IPs, hashes & .so scanner
+├── static/
+│   ├── css/style.css
+│   └── js/app.js
+├── templates/index.html
+├── tests/test_app.py             # Automated API & analyzer tests
+└── apk_malware.model             # Pre-trained Random Forest model
+```
+
+Run the web interface:
+```bash
+python app.py
+```
+Then open `http://127.0.0.1:5000`.
+
+Run unit tests:
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Usage 
-DroidDetective can be run by providing the Python file with an APK as a command line parameter, such as:
+DroidDetective can also be run by providing the Python file with an APK as a command line parameter, such as:
 ```
 python DroidDetective.py myAndroidApp.apk
 ```

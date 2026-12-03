@@ -4,7 +4,7 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.utils import secure_filename
 
 from DroidDetective import APK_Analyser
-from static_analyzer import analyze_apk_static
+from android_detective.static_analyzer import analyze_apk_static, extract_apk_icon_from_stream
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "apk_malware.model")
@@ -47,6 +47,18 @@ def model_info():
             "permissions": PERMISSION_COLS,
         }
     )
+
+
+@app.route("/api/icon", methods=["POST"])
+def extract_icon():
+    if "file" not in request.files:
+        return jsonify({"app_icon": None}), 400
+    uploaded = request.files["file"]
+    try:
+        icon = extract_apk_icon_from_stream(uploaded.stream)
+        return jsonify({"app_icon": icon})
+    except Exception:
+        return jsonify({"app_icon": None})
 
 
 @app.route("/api/scan", methods=["POST"])
