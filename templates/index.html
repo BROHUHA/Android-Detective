@@ -117,6 +117,11 @@
         </div>
         <div class="meta-grid" id="scan-meta"></div>
 
+        <div style="margin-bottom: 18px;">
+          <div class="card-title">multi-model ai ensemble &amp; anomaly detection</div>
+          <div class="ensemble-grid" id="scan-ensemble"></div>
+        </div>
+
         <div class="xai-panel" id="scan-xai-panel">
           <div class="card-title">explainable ai (xai) — why the model decided this</div>
           <p class="xai-summary" id="scan-xai-summary"></p>
@@ -223,6 +228,10 @@
     <!-- MODEL INSIGHTS TAB -->
     <section class="panel" id="tab-insights">
       <div class="card">
+        <div class="card-title">multi-model benchmark comparison</div>
+        <p style="color: var(--cream-dim); font-size: 0.86rem; margin-bottom: 14px;" id="benchmark-source"></p>
+        <div class="ensemble-grid" id="benchmark-grid" style="margin-bottom: 22px;"></div>
+        <div class="section-divider"></div>
         <div class="card-title">top 15 weighted features</div>
         <p style="color: var(--cream-dim); font-size: 0.86rem; margin-bottom: 16px;">
           feature importances extracted directly from the pre-trained 100-tree random forest classifier.

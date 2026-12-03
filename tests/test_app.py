@@ -123,6 +123,9 @@ class AndroidDetectiveTests(unittest.TestCase):
         self.assertIn("xai", data)
         self.assertTrue(len(data["xai"]["top_risk_drivers"]) > 0)
         self.assertIn("Malware", data["xai"]["ai_summary"])
+        self.assertIn("ensemble", data)
+        self.assertEqual(len(data["ensemble"]["models"]), 3)
+        self.assertIn("anomaly", data["ensemble"])
 
     def test_scan_synthetic_apk(self):
         apk_buf = _build_synthetic_apk()
@@ -144,6 +147,8 @@ class AndroidDetectiveTests(unittest.TestCase):
         self.assertTrue(data["static_analysis"]["app_icon"].startswith("data:image/png;base64,"))
         self.assertIn("xai", data)
         self.assertTrue(bool(data["xai"]["ai_summary"]))
+        self.assertIn("ensemble", data)
+        self.assertEqual(len(data["ensemble"]["models"]), 3)
 
 
 if __name__ == "__main__":

@@ -681,3 +681,31 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.ensemble-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+}
+.ens-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+}
+.ens-name {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cream-dim);
+}
+.ens-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.ens-sub {
+  font-size: 0.76rem;
+  color: var(--cream-dim);
+  margin-top: 2px;
+}

@@ -5,11 +5,13 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.utils import secure_filename
 
 from DroidDetective import APK_Analyser
+from android_detective.ensemble import EnsembleManager
 from android_detective.static_analyzer import analyze_apk_static, extract_apk_icon_from_stream
 from android_detective.xai import build_ai_summary, explain_random_forest
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "apk_malware.model")
+ENSEMBLE_PATH = os.path.join(BASE_DIR, "models", "ensemble_bundle.pkl")
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024  # 200 MB max upload
@@ -23,6 +25,7 @@ FEATURE_WEIGHTS = {
     FEATURE_COLS[i]: float(analyser.model.feature_importances_[i])
     for i in range(len(analyser.model.feature_importances_))
 }
+ensemble = EnsembleManager(analyser.model, FEATURE_COLS, ENSEMBLE_PATH)
 
 
 @app.route("/")
@@ -47,6 +50,7 @@ def model_info():
                 {"name": name, "weight": weight} for name, weight in top_features
             ],
             "permissions": PERMISSION_COLS,
+            "ensemble_benchmarks": ensemble.benchmarks,
         }
     )
 
@@ -83,6 +87,7 @@ def scan_apk():
 
         vec = analyser.apk_variables_to_df_friendly_list({"permissions": permissions}, is_malware=None)
         sample_df = pd.DataFrame([vec], columns=FEATURE_COLS)
+        ensemble_result = ensemble.predict_all(sample_df)
         xai = explain_random_forest(analyser.model, FEATURE_COLS, sample_df)
         is_mal = bool(int(result) == 1)
         mal_prob = apk_data.get("malware_probability", 0.0)
@@ -124,6 +129,7 @@ def scan_apk():
                 "security_flags": apk_data.get("security_flags", {}),
                 "intent_actions": apk_data.get("intent_actions", []),
                 "static_analysis": static_report,
+                "ensemble": ensemble_result,
                 "xai": xai,
                 "permissions_count": len(permissions),
                 "known_permissions": known_perms,
@@ -157,6 +163,7 @@ def simulate():
 
     vec = analyser.apk_variables_to_df_friendly_list({"permissions": permissions}, is_malware=None)
     sample_df = pd.DataFrame([vec], columns=FEATURE_COLS)
+    pred["ensemble"] = ensemble.predict_all(sample_df)
     xai = explain_random_forest(analyser.model, FEATURE_COLS, sample_df)
     xai["ai_summary"] = build_ai_summary(pred["is_malware"], pred["malware_probability"], xai)
     pred["xai"] = xai

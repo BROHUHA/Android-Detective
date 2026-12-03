@@ -60,7 +60,7 @@ async function loadModelInfo() {
   const res = await fetch("/api/model-info");
   const data = await res.json();
   document.getElementById("model-status").innerHTML =
-    `<span class="dot"></span><span>local model ready · ${data.n_estimators} trees · ${data.n_features} features</span>`;
+    `<span class="dot"></span><span>4-model ai ensemble ready · rf + xgb + lgbm + isolationforest</span>`;
   animateNumberLock(document.getElementById("stat-acc"), (data.accuracy * 100).toFixed(1) + "%", 700);
   animateNumberLock(document.getElementById("stat-prec"), (data.precision * 100).toFixed(1) + "%", 820);
   animateNumberLock(document.getElementById("stat-rec"), (data.recall * 100).toFixed(1) + "%", 940);
@@ -68,8 +68,23 @@ async function loadModelInfo() {
 
   allPermissions = data.permissions;
   renderPermissionPicker("");
+  renderBenchmarks(data.ensemble_benchmarks);
   renderInsights(data.top_features);
   runSimulation();
+}
+
+function renderBenchmarks(bm) {
+  const srcEl = document.getElementById("benchmark-source");
+  const gridEl = document.getElementById("benchmark-grid");
+  if (!bm || !bm.models || !srcEl || !gridEl) return;
+  srcEl.textContent = bm.source || "";
+  gridEl.innerHTML = Object.entries(bm.models).map(([name, m]) => `
+    <div class="ens-card">
+      <div class="ens-name">${name}</div>
+      <div class="ens-val">${(m.accuracy * 100).toFixed(1)}% Acc</div>
+      <div class="ens-sub">F1: ${(m.f1 * 100).toFixed(1)}% · AUC: ${m.roc_auc.toFixed(3)}</div>
+    </div>
+  `).join("");
 }
 
 function renderInsights(features) {
@@ -255,6 +270,40 @@ function renderScanResult(data) {
   document.getElementById("scan-meta").innerHTML = metaItems.map(([k, v]) => `
     <div class="meta-item"><div class="meta-k">${k}</div><div class="meta-v">${v}</div></div>
   `).join("");
+
+  const ens = data.ensemble || {};
+  const ensCards = (ens.models || []).map(m => `
+    <div class="ens-card">
+      <div class="ens-name">${m.name}</div>
+      <div class="ens-val" style="color:${m.is_malware ? "#fca5a5" : "#86efac"};">
+        ${m.is_malware ? "Malware" : "Benign"} (${(m.malware_probability * 100).toFixed(1)}%)
+      </div>
+      <div class="ens-sub">Supervised Classifier</div>
+    </div>
+  `);
+  if (ens.ensemble_probability !== undefined) {
+    ensCards.push(`
+      <div class="ens-card">
+        <div class="ens-name">Soft Vote Ensemble</div>
+        <div class="ens-val" style="color:${ens.ensemble_is_malware ? "#fca5a5" : "#86efac"};">
+          ${(ens.ensemble_probability * 100).toFixed(1)}% Risk
+        </div>
+        <div class="ens-sub">Model Agreement: ${ens.agreement || "—"}</div>
+      </div>
+    `);
+  }
+  if (ens.anomaly) {
+    ensCards.push(`
+      <div class="ens-card">
+        <div class="ens-name">IsolationForest (Zero-Day)</div>
+        <div class="ens-val" style="color:${ens.anomaly.is_anomaly ? "#fcd34d" : "#86efac"};">
+          ${ens.anomaly.is_anomaly ? "Outlier" : "Normal"}
+        </div>
+        <div class="ens-sub">${ens.anomaly.label}</div>
+      </div>
+    `);
+  }
+  document.getElementById("scan-ensemble").innerHTML = ensCards.join("");
 
   const xai = data.xai || {};
   document.getElementById("scan-xai-summary").textContent = xai.ai_summary || "";
