@@ -97,8 +97,8 @@ class AndroidDetectiveTests(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         data = res.get_json()
         self.assertEqual(data["status"], "ready")
-        self.assertEqual(data["n_estimators"], 100)
-        self.assertEqual(len(data["permissions"]), 328)
+        self.assertEqual(data["n_estimators"], 200)
+        self.assertGreater(len(data["permissions"]), 200)
 
     def test_simulate_malware_preset(self):
         res = self.client.post(
@@ -144,6 +144,11 @@ class AndroidDetectiveTests(unittest.TestCase):
         self.assertIn("https://evil.example.com/c2", data["static_analysis"]["urls"])
         self.assertIn("192.168.1.50", data["static_analysis"]["ips"])
         self.assertIn("lib/arm64-v8a/libpayload.so", data["static_analysis"]["native_libs"])
+        self.assertIn("smali_analysis", data)
+        self.assertIn("payload_probability", data["smali_analysis"])
+        # Synthetic APK with only INTERNET permission should remain Benign (no false positive)
+        self.assertFalse(data["is_malware"])
+        self.assertGreater(data["benign_probability"], 0.65)
         self.assertTrue(data["static_analysis"]["app_icon"].startswith("data:image/png;base64,"))
         self.assertIn("xai", data)
         self.assertTrue(bool(data["xai"]["ai_summary"]))

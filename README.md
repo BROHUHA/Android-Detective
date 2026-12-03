@@ -26,16 +26,23 @@ DroidDetective has been tested on both Windows 10 and Ubuntu 18.0 LTS.
 ```
 ├── app.py                        # Flask API & web server
 ├── DroidDetective.py             # CLI & Random Forest analyzer
-├── android_detective/            # Core static & ML modules
+├── android_detective/            # Core static, Smali, ensemble & XAI modules
 │   ├── axml_parser.py            # Pure-Python AndroidManifest.xml parser
+│   ├── ensemble.py               # Multi-model ensemble helper
 │   ├── model_compat.py           # scikit-learn 1.0.x -> 1.9.x model loader
-│   └── static_analyzer.py        # DEX APIs, URLs/IPs, hashes & .so scanner
-├── static/
-│   ├── css/style.css
-│   └── js/app.js
-├── templates/index.html
+│   ├── smali_analyzer.py         # Pure-Python DEX -> Smali & payload ML
+│   ├── static_analyzer.py        # DEX APIs, URLs/IPs, hashes, icons & .so scanner
+│   └── xai.py                    # Tree-path Explainable AI (XAI)
+├── scripts/                      # Offline training & benchmarking scripts
+│   ├── train_tuandromd.py        # Train RF/XGB/LGBM/IsolationForest on TUANDROMD
+│   ├── train_ensemble.py         # Generic CSV multi-model trainer
+│   └── train_smali.py            # Train Smali/DEX payload classifier on APKs
+├── data/TUANDROMD.csv            # TUANDROMD dataset (4,464 real Android apps)
+├── models/                       # Trained model artifacts (.pkl)
+├── static/                       # Frontend CSS & JS
+├── templates/index.html          # Web UI template
 ├── tests/test_app.py             # Automated API & analyzer tests
-└── apk_malware.model             # Pre-trained Random Forest model
+└── apk_malware.model             # Legacy pre-trained Random Forest model
 ```
 
 Run the web interface:

@@ -60,7 +60,7 @@ async function loadModelInfo() {
   const res = await fetch("/api/model-info");
   const data = await res.json();
   document.getElementById("model-status").innerHTML =
-    `<span class="dot"></span><span>4-model ai ensemble ready · rf + xgb + lgbm + isolationforest</span>`;
+    `<span class="dot"></span><span>5-model ai stack ready · rf + xgb + lgbm + isolationforest + smali</span>`;
   animateNumberLock(document.getElementById("stat-acc"), (data.accuracy * 100).toFixed(1) + "%", 700);
   animateNumberLock(document.getElementById("stat-prec"), (data.precision * 100).toFixed(1) + "%", 820);
   animateNumberLock(document.getElementById("stat-rec"), (data.recall * 100).toFixed(1) + "%", 940);
@@ -398,6 +398,32 @@ function renderScanResult(data) {
   } else {
     suspWrap.classList.add("hidden");
   }
+
+  const sm = data.smali_analysis || {};
+  const smProb = ((sm.payload_probability || 0) * 100).toFixed(1);
+  const topOps = (sm.opcode_distribution || []).slice(0, 4).map(o => `${o.opcode}: ${o.count}`).join(" · ") || "No opcodes decoded";
+  document.getElementById("smali-summary-grid").innerHTML = `
+    <div class="ens-card">
+      <div class="ens-name">Smali Payload ML</div>
+      <div class="ens-val" style="color:${sm.is_malicious_payload ? "#fca5a5" : "#86efac"};">
+        ${sm.verdict || "Clean Bytecode"} (${smProb}%)
+      </div>
+      <div class="ens-sub">TF-IDF + RandomForest</div>
+    </div>
+    <div class="ens-card">
+      <div class="ens-name">Dalvik Scope</div>
+      <div class="ens-val">${(sm.total_classes || 0).toLocaleString()} Classes</div>
+      <div class="ens-sub">${(sm.total_methods || 0).toLocaleString()} Methods · ${(sm.total_opcodes || 0).toLocaleString()} Opcodes</div>
+    </div>
+    <div class="ens-card">
+      <div class="ens-name">Top Dalvik Opcodes</div>
+      <div class="ens-val" style="font-size:0.86rem; font-weight:600; margin-top:6px;">${topOps}</div>
+    </div>
+  `;
+  const smApis = sm.matched_smali_apis || [];
+  document.getElementById("smali-apis-list").innerHTML = smApis.length
+    ? smApis.map(a => `<span class="perm-chip sev-${a.severity}" title="${a.label}">${a.signature}</span>`).join("")
+    : `<span style="color:var(--cream-dim); font-size:0.84rem;">No sensitive Smali method invocations detected.</span>`;
 
   const apis = st.suspicious_apis || [];
   document.getElementById("api-count").textContent = apis.length;

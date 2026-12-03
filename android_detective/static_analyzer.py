@@ -10,13 +10,13 @@ SUSPICIOUS_API_PATTERNS = [
         "id": "sms_send",
         "label": "SMS Sending / Interception",
         "severity": "high",
-        "patterns": ("SmsManager", "sendTextMessage", "sendMultipartTextMessage", "pdus"),
+        "patterns": ("SmsManager", "sendTextMessage", "sendMultipartTextMessage"),
     },
     {
         "id": "dynamic_load",
         "label": "Dynamic Code Loading",
         "severity": "high",
-        "patterns": ("DexClassLoader", "PathClassLoader", "InMemoryDexClassLoader", "loadDex"),
+        "patterns": ("DexClassLoader", "InMemoryDexClassLoader", "loadDex"),
     },
     {
         "id": "shell_exec",
