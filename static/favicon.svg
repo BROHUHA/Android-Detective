@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="10" fill="#080808"/>
+  <rect x="3" y="3" width="58" height="58" rx="8" fill="none" stroke="#ebe3cf" stroke-opacity="0.3" stroke-width="2"/>
+  <path d="M32 10 L50 18 V32 C50 43.5 42.2 51.5 32 55 C21.8 51.5 14 43.5 14 32 V18 Z" fill="#cc1414"/>
+  <text x="32" y="38" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="18" fill="#ebe3cf" letter-spacing="-1">AD</text>
+</svg>

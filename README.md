@@ -1,32 +1,30 @@
-<p align="center">
-    <img width=100% src="cover.png">
-  </a>
-</p>
-<p align="center"> 🕵️ A machine learning malware analysis framework for Android apps. ☢️ </p>
+# Android Detective
 
-<br>
+An AI/ML-powered Android APK malware analysis & static security inspection framework featuring a **4-model TUANDROMD ensemble** (Random Forest, XGBoost, LightGBM, IsolationForest), **Smali/DEX bytecode payload classification**, **Tree-Path Explainable AI (XAI)**, and a dark editorial web UI.
 
-DroidDetective is a Python tool for analysing Android applications (APKs) for potential malware related behaviour and configurations. When provided with a path to an application (APK file) Droid Detective will make a prediction (using it's ML model) of if the application is malicious. Features and qualities of Droid Detective include:
-- Analysing which of ~330 permissions are specified in the application's ```AndroidManifest.xml``` file. 🙅
-- Analysing the number of standard and proprietary permissions in use in the application's ```AndroidManifest.xml``` file. 🧮
-- Using a RandomForest machine learning classifier, trained off the above data, from ~14 malware families and ~100 Google Play Store applications. 💻
+---
 
-# 🤖 Getting Started 
-## Installation 
-All DroidDetective dependencies can be installed manually or via the requirements file, with 
+## Key Features
+- **Multi-Model AI Ensemble (TUANDROMD):** Trained on 4,464 real Android apps across 241 permission + Smali API features (`Random Forest`, `XGBoost`, `LightGBM`, and `IsolationForest` zero-day anomaly detector) with Soft Voting and a targeted Spyware/Trojan behavioral guard.
+- **Explainable AI (XAI):** Exact Random Forest decision-path feature contributions showing which permissions/APIs pushed each APK toward **Malware** or **Benign**, paired with a plain-English AI summary.
+- **Pure-Python APK & Smali/DEX Static Analyzer:** No `androguard` or `apktool`/Java required:
+  - Binary `AndroidManifest.xml` (AXML) parser: permissions, components (`activities`, `services`, `receivers`), intent actions, and security flags (`debuggable`, `allowBackup`, `usesCleartextTraffic`).
+  - `classes*.dex` Smali method & Dalvik opcode extractor + `TF-IDF + RandomForest` payload classifier.
+  - Hardcoded URL/IPv4 extraction, native `.so` library & ABI inspection, `assets/` payload checks, automatic app icon preview, SHA-256/MD5 hashes, and JSON report export.
+- **Interactive Web UI:**
+  - **01 / APK Scanner:** Drag-and-drop `.apk` analysis with instant app icon preview and full forensic breakdown.
+  - **02 / Permission Simulator:** Live 213-permission simulator with Benign/Spyware presets.
+  - **03 / Model Insights:** Multi-model benchmark comparison and top weighted features.
 
-``` bash
-pip install -r REQUIREMENTS.txt
-```
+---
 
-DroidDetective has been tested on both Windows 10 and Ubuntu 18.0 LTS.
-
-## Web UI & Project Structure
+## Project Structure
 
 ```
 ├── app.py                        # Flask API & web server
-├── DroidDetective.py             # CLI & Random Forest analyzer
+├── DroidDetective.py             # Legacy CLI & Random Forest analyzer
 ├── android_detective/            # Core static, Smali, ensemble & XAI modules
+│   ├── __init__.py
 │   ├── axml_parser.py            # Pure-Python AndroidManifest.xml parser
 │   ├── ensemble.py               # Multi-model ensemble helper
 │   ├── model_compat.py           # scikit-learn 1.0.x -> 1.9.x model loader
@@ -37,82 +35,89 @@ DroidDetective has been tested on both Windows 10 and Ubuntu 18.0 LTS.
 │   ├── train_tuandromd.py        # Train RF/XGB/LGBM/IsolationForest on TUANDROMD
 │   ├── train_ensemble.py         # Generic CSV multi-model trainer
 │   └── train_smali.py            # Train Smali/DEX payload classifier on APKs
-├── data/TUANDROMD.csv            # TUANDROMD dataset (4,464 real Android apps)
-├── models/                       # Trained model artifacts (.pkl)
-├── static/                       # Frontend CSS & JS
-├── templates/index.html          # Web UI template
-├── tests/test_app.py             # Automated API & analyzer tests
+├── data/
+│   └── TUANDROMD.csv             # TUANDROMD dataset (4,464 real Android apps)
+├── models/
+│   ├── tuandromd_ensemble.pkl    # Primary 4-model TUANDROMD ensemble
+│   └── smali_payload.pkl         # Smali/DEX TF-IDF + RandomForest classifier
+├── static/                       # Frontend CSS, JS & favicon.svg
+├── templates/                    # Web UI template
+├── tests/                        # Automated API & analyzer unit tests
+├── run.bat                       # Windows one-click launcher
 └── apk_malware.model             # Legacy pre-trained Random Forest model
 ```
 
-Run the web interface:
+---
+
+## Installation
+
+### Prerequisites
+- Python 3.10+ (tested on Python 3.14 on Windows)
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/BROHUHA/Android-Detective.git
+cd Android-Detective
+```
+
+### 2. Create a virtual environment (recommended)
+```bash
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+```bash
+pip install flask pandas numpy scikit-learn xgboost lightgbm
+```
+*(Or for the legacy CLI environment: `pip install -r REQUIREMENTS.txt`.)*
+
+---
+
+## Getting Started
+
+### 1. Run the Web UI
+- **Windows (one-click):** Double-click `run.bat`
+- **Command line:**
 ```bash
 python app.py
 ```
-Then open `http://127.0.0.1:5000`.
+Open **`http://127.0.0.1:5000`** in your browser.
 
-Run unit tests:
+### 2. Run Automated Tests
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-## Usage 
-DroidDetective can also be run by providing the Python file with an APK as a command line parameter, such as:
-```
-python DroidDetective.py myAndroidApp.apk
-```
-If an ```apk_malware.model``` file is not present, then the tooling will first train the model and will require a training set of APKs in both a folder at the root of the project called ```malware``` and another called ```normal```. Once run successfully a result will be printed onto the CLI on if the model has identified the APK to be malicious or benign. An example of this output can be seen below:
+### 3. Re-train Models
+```bash
+# Re-train the 4-model TUANDROMD ensemble
+python scripts/train_tuandromd.py
 
-```
->> Analysed file 'com.android.camera2.apk', identified as not malware.
+# Re-train the Smali/DEX payload classifier on labeled APK folders
+python scripts/train_smali.py --malware-dir path/to/malware --normal-dir path/to/benign
 ```
 
-An additional parameter can be provided to ```DroidDetective.py``` as a Json file to save the results to. If this Json file already exists the results of this run will be appended to the Json file.
-
-```
-python DroidDetective.py myAndroidApp.apk output.json
-```
-
-An example of this output Json is as follows: 
-
-```json 
-{
-    "com.android.camera2": false,
-}
+### 4. Legacy CLI Usage
+```bash
+python DroidDetective.py myAndroidApp.apk [output.json]
 ```
 
-# ⚗️ Data Science | The ML Model
-DroidDetective is a Python tool for analyzing Android applications (APKs) for potential malware related behaviour. This works by training a Random Forest classifier on information derived from both known malware APKs and standard APKs available on the Android app store. This tooling comes pre-trained, however, the model can be re-trained on a new dataset at any time. ⚙️
+---
 
-This model currently uses permissions from an APKs ```AndroidManifest.xml``` file as a feature set. This works by creating a dictionary of [each standard Android permission](https://gist.github.com/Arinerron/1bcaadc7b1cbeae77de0263f4e15156f) and setting the feature to ```1``` if the permission is present in the APK. Similarly, a feature is added for the amount of permissions in use in the manifest and for the amount of unidentified permissions found in the manifest. 
+## Model Benchmarks (TUANDROMD · 4,464 Apps · 5-Fold CV)
 
-The pre-trained model was trained off approximately 14 malware families (each with one or more APK files), located from [ashisdb's repository](https://github.com/ashishb/android-malware), and approximately 100 normal applications located from the Google Play Store.
+| Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | 5-Fold CV |
+|---|---:|---:|---:|---:|---:|---:|
+| **Random Forest** (200 trees) | 99.89% | 99.86% | 100.00% | 99.93% | 1.0000 | 99.05% |
+| **LightGBM** | 99.66% | 99.58% | 100.00% | 99.79% | 0.9999 | 98.80% |
+| **XGBoost** | 99.22% | 99.58% | 99.44% | 99.51% | 0.9998 | 98.35% |
+| **IsolationForest** | Unsupervised | — | — | — | — | Goodware outlier detection |
 
-The below denotes the statistics for this ML model:
+---
 
-```
-Accuracy: 0.9310344827586207
-Recall: 0.9166666666666666
-Precision: 0.9166666666666666
-F-Measure: 0.9166666666666666
-```
-
-The top 10 highest weighted features (i.e. Android permissions) used by this model, for identifying malware, can be seen below:
-
-```
-"android.permission.SYSTEM_ALERT_WINDOW": 0.019091367939223395,
-"android.permission.ACCESS_NETWORK_STATE": 0.021001765263234648,
-"android.permission.ACCESS_WIFI_STATE": 0.02198962579120518,
-"android.permission.RECEIVE_BOOT_COMPLETED": 0.026398914436102188,
-"android.permission.GET_TASKS": 0.03595458598076517,
-"android.permission.WAKE_LOCK": 0.03908212881520419,
-"android.permission.WRITE_SMS": 0.057041576632290585,
-"android.permission.INTERNET": 0.08816028225034145,
-"android.permission.WRITE_EXTERNAL_STORAGE": 0.09835914154294739,
-"other_permission": 0.10189463965313218,
-"num_of_permissions": 0.12392224814084198
-```
-
-
-# 📜 License
+## License
 [GNU General Public License v3.0](https://choosealicense.com/licenses/gpl-3.0/)
