@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>droiddetective — android apk malware analyzer</title>
+  <style>
+    :root {
+      --bg: #080808;
+      --surface: #111111;
+      --surface-2: #171717;
+      --cream: #ebe3cf;
+      --cream-dim: #a8a08e;
+      --red: #cc1414;
+      --red-bright: #e31b1b;
+      --red-bg: rgba(204, 20, 20, 0.14);
+      --safe: #22c55e;
+      --safe-bg: rgba(34, 197, 94, 0.12);
+      --warn: #f59e0b;
+      --border: rgba(235, 227, 207, 0.22);
+      --border-strong: rgba(235, 227, 207, 0.72);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Helvetica Neue", Helvetica, Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--cream);
+      min-height: 100vh;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px 24px 72px;
+    }
+
+    /* Top utility bar */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      letter-spacing: 0.01em;
+      padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--border-strong);
+    }
+
+    .status-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--cream-dim);
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--safe);
+      box-shadow: 0 0 8px var(--safe);
+    }
+
+    .topbar-action {
+      color: var(--red-bright);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-size: 0.85rem;
+      font-family: inherit;
+    }
+    .topbar-action:hover { text-decoration: underline; }
+
+    /* Hero section inspired by poster layout */
+    .hero {
+      padding: 16px 0 20px;
+      border-bottom: 1.5px solid var(--border-strong);
+      margin-bottom: 24px;
+    }
+
+    .hero-kicker {
+      font-size: clamp(0.95rem, 2vw, 1.35rem);
+      font-weight: 600;
+      color: var(--cream);
+      letter-spacing: -0.02em;
+      margin-bottom: -6px;
+    }
+
+    .hero-wordmark {
+      font-size: clamp(3rem, 11.2vw, 8.6rem);
+      font-weight: 800;
+      color: var(--red);
+      letter-spacing: -0.05em;
+      line-height: 0.88;
+      margin: 8px 0 22px;
+      user-select: none;
+      word-break: break-word;
+    }
+
+    .editorial-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      font-size: 0.86rem;
+      color: var(--cream);
+      line-height: 1.38;
+    }
+
+    @media (max-width: 820px) {
+      .editorial-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 500px) {
+      .editorial-grid { grid-template-columns: 1fr; }
+    }
+
+    .editorial-col strong {
+      display: block;
+      color: var(--cream);
+      font-weight: 600;
+    }
+    .editorial-col span {
+      color: var(--cream-dim);
+    }
+
+    /* Compact metrics strip */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-bottom: 24px;
+    }
+    @media (max-width: 680px) {
+      .metrics-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .metric-cell {
+      padding: 14px 18px;
+      border-right: 1px solid var(--border);
+    }
+    .metric-cell:last-child { border-right: none; }
+    .metric-k {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cream-dim);
+    }
+    .metric-v {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--cream);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Navigation tabs */
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--cream-dim);
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--cream); border-color: var(--cream); }
+    .tab-btn.active {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Cream-accented dark cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin-bottom: 6px;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      padding: 44px 24px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--surface-2);
+      transition: all 0.18s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--red-bright);
+      background: var(--red-bg);
+    }
+    .dropzone-title { font-size: 1.08rem; font-weight: 700; margin-bottom: 4px; color: var(--cream); }
+    .dropzone-sub { font-size: 0.85rem; color: var(--cream-dim); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--cream);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: var(--cream); color: var(--bg); }
+    .btn-primary {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--red-bright); border-color: var(--red-bright); color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .verdict {
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border: 1.5px solid;
+    }
+    .verdict.safe { background: var(--safe-bg); border-color: rgba(34, 197, 94, 0.55); }
+    .verdict.danger { background: var(--red-bg); border-color: rgba(227, 27, 27, 0.65); }
+
+    .verdict-title { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; }
+    .verdict.safe .verdict-title { color: #86efac; }
+    .verdict.danger .verdict-title { color: #fca5a5; }
+    .verdict-sub { color: var(--cream-dim); font-size: 0.86rem; margin-top: 2px; }
+
+    .prob-box { min-width: 220px; flex: 0 1 280px; }
+    .prob-row { display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px; font-weight: 600; }
+    .bar-track {
+      height: 9px;
+      background: rgba(235, 227, 207, 0.12);
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; transition: width 0.35s ease; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .meta-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 11px 14px;
+    }
+    .meta-k { font-size: 0.72rem; color: var(--cream-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+    .meta-v { font-size: 0.92rem; font-weight: 600; margin-top: 2px; word-break: break-all; }
+
+    .perm-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 10px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .perm-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      padding: 4px 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--cream);
+    }
+    .perm-chip.weighted { border-color: rgba(245, 158, 11, 0.6); color: #fcd34d; }
+    .perm-chip.sev-high { border-color: rgba(227, 27, 27, 0.65); background: rgba(204, 20, 20, 0.18); color: #fca5a5; }
+    .perm-chip.sev-medium { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.12); color: #fcd34d; }
+    .perm-chip.sev-low { border-color: rgba(235, 227, 207, 0.45); color: var(--cream); }
+
+    .section-divider { border-top: 1px solid var(--border-strong); margin: 22px 0; }
+
+    .api-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .api-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border: 1px solid;
+    }
+    .badge-high { background: var(--red-bg); color: #fca5a5; border-color: var(--red); }
+    .badge-medium { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: var(--warn); }
+    .badge-low { background: rgba(235, 227, 207, 0.1); color: var(--cream); border-color: var(--border-strong); }
+
+    .sim-layout {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+    }
+    @media (max-width: 860px) { .sim-layout { grid-template-columns: 1fr; } }
+
+    .search-input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--cream);
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+    .search-input:focus { outline: none; border-color: var(--cream); }
+
+    .perm-picker {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      padding: 8px;
+      background: #0c0c0c;
+    }
+    .perm-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      cursor: pointer;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+    }
+    .perm-option:hover { background: var(--surface-2); }
+    .perm-option input { accent-color: var(--red); width: 15px; height: 15px; }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+    .feature-row {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.3fr) 2fr 70px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .feature-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .error-box {
+      background: var(--red-bg);
+      border: 1px solid var(--red);
+      color: #fecaca;
+      padding: 12px 16px;
+      margin-top: 14px;
+      font-size: 0.88rem;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="status-inline" id="model-status">
+        <span class="dot"></span>
+        <span>loading local random forest model...</span>
+      </div>
+      <button class="topbar-action" id="jump-scan">upload .apk</button>
+    </div>
+
+    <section class="hero">
+      <div class="hero-kicker">android app malware &amp; static analyzer</div>
+      <div class="hero-wordmark">droiddetective</div>
+      <div class="editorial-grid">
+        <div class="editorial-col">
+          <strong>ml permission scan.</strong>
+          <span>evaluates 330 manifest permission features using a local 100-tree random forest classifier.</span>
+        </div>
+        <div class="editorial-col">
+          <strong>dex bytecode audit.</strong>
+          <span>inspects classes.dex strings for sms interception, dynamic loading, root &amp; reflection apis.</span>
+        </div>
+        <div class="editorial-col">
+          <strong>network &amp; artifacts.</strong>
+          <span>extracts hardcoded urls, ip addresses, sha-256 hashes, signing certs and native .so libs.</span>
+        </div>
+        <div class="editorial-col">
+          <strong>live simulator.</strong>
+          <span>test any permission combination in real time without needing an apk file on hand.</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="metrics-strip">
+      <div class="metric-cell">
+        <div class="metric-k">Model Accuracy</div>
+        <div class="metric-v" id="stat-acc">—</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-k">Precision</div>
+        <div class="metric-v" id="stat-prec">—</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-k">Recall</div>
+        <div class="metric-v" id="stat-rec">—</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-k">F1-Measure</div>
+        <div class="metric-v" id="stat-f1">—</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="scanner">01 / apk scanner</button>
+      <button class="tab-btn" data-tab="simulator">02 / permission simulator</button>
+      <button class="tab-btn" data-tab="insights">03 / model insights</button>
+    </div>
+
+    <!-- APK SCANNER TAB -->
+    <section class="panel active" id="tab-scanner">
+      <div class="card">
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-title">drop an android .apk file here or click to browse</div>
+          <div class="dropzone-sub">runs local ml permission classification + static dex, url/ip, and manifest security audit</div>
+          <input type="file" id="apk-input" accept=".apk" class="hidden" />
+        </div>
+        <div style="margin-top: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <button class="btn btn-primary" id="scan-btn" disabled>analyze apk</button>
+          <span id="selected-file" style="color: var(--cream-dim); font-size: 0.88rem;">no file selected</span>
+        </div>
+        <div id="scan-error" class="error-box hidden"></div>
+      </div>
+
+      <div class="card hidden" id="scan-result-card">
+        <div id="scan-verdict" class="verdict"></div>
+        <div class="meta-grid" id="scan-meta"></div>
+
+        <div>
+          <div class="card-title">detected standard permissions (<span id="known-count">0</span>)</div>
+          <p style="font-size: 0.82rem; color: var(--cream-dim);">sorted by random forest feature importance</p>
+          <div class="perm-list" id="known-perms"></div>
+        </div>
+
+        <div style="margin-top: 18px;" id="custom-perms-wrap">
+          <div class="card-title">custom / other permissions (<span id="custom-count">0</span>)</div>
+          <div class="perm-list" id="custom-perms"></div>
+        </div>
+
+        <div class="section-divider"></div>
+        <div>
+          <div class="card-title">static code &amp; artifact analysis</div>
+          <p style="font-size: 0.82rem; color: var(--cream-dim); margin-bottom: 14px;">
+            dex bytecode strings, suspicious apis, hardcoded urls/ips, native libraries &amp; manifest security flags
+          </p>
+          <div class="meta-grid" id="static-meta"></div>
+
+          <div style="margin-bottom: 16px;">
+            <h4 style="font-size: 0.9rem; margin-bottom: 8px;">suspicious dex apis &amp; behaviors (<span id="api-count">0</span>)</h4>
+            <div id="static-apis"></div>
+          </div>
+
+          <div style="margin-bottom: 16px;">
+            <h4 style="font-size: 0.9rem; margin-bottom: 6px;">hardcoded urls &amp; ips (<span id="net-count">0</span>)</h4>
+            <div class="perm-list" id="static-net"></div>
+          </div>
+
+          <div>
+            <h4 style="font-size: 0.9rem; margin-bottom: 6px;">native libraries (.so) &amp; intent actions (<span id="native-count">0</span>)</h4>
+            <div class="perm-list" id="static-native"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PERMISSION SIMULATOR TAB -->
+    <section class="panel" id="tab-simulator">
+      <div class="sim-layout">
+        <div class="card">
+          <div class="card-title" style="margin-bottom: 10px;">select android permissions</div>
+          <div class="preset-row">
+            <button class="btn" id="preset-benign">preset: benign camera</button>
+            <button class="btn" id="preset-malware">preset: sms spyware</button>
+            <button class="btn" id="preset-clear">clear all</button>
+          </div>
+          <input type="text" class="search-input" id="perm-search" placeholder="filter 328 android permissions (e.g. SMS, INTERNET, CAMERA)..." />
+          <div class="perm-picker" id="perm-picker"></div>
+          <div style="margin-top: 12px;">
+            <input type="text" class="search-input" id="custom-perm-input" style="margin-bottom: 0;" placeholder="optional custom permissions (comma-separated)..." />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom: 14px;">live prediction</div>
+          <div id="sim-verdict" class="verdict safe">
+            <div>
+              <div class="verdict-title" id="sim-title">Benign</div>
+              <div class="verdict-sub" id="sim-sub">0 permissions selected</div>
+            </div>
+          </div>
+          <div class="prob-box" style="max-width: 100%; margin-bottom: 18px;">
+            <div class="prob-row">
+              <span>Malware Probability</span>
+              <span id="sim-mal-pct">0.0%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" id="sim-mal-bar" style="width: 0%; background: var(--safe);"></div>
+            </div>
+          </div>
+          <h4 style="font-size: 0.88rem; margin-bottom: 8px; color: var(--cream-dim);">active permissions (<span id="sim-active-count">0</span>)</h4>
+          <div class="perm-list" id="sim-active-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODEL INSIGHTS TAB -->
+    <section class="panel" id="tab-insights">
+      <div class="card">
+        <div class="card-title">top 15 weighted features</div>
+        <p style="color: var(--cream-dim); font-size: 0.86rem; margin-bottom: 16px;">
+          feature importances extracted directly from the pre-trained 100-tree random forest classifier.
+        </p>
+        <div id="insights-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll(".tab-btn");
+    const panels = document.querySelectorAll(".panel");
+    tabs.forEach(btn => {
+      btn.addEventListener("click", () => {
+        tabs.forEach(b => b.classList.remove("active"));
+        panels.forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("jump-scan").addEventListener("click", () => {
+      tabs[0].click();
+      document.getElementById("apk-input").click();
+    });
+
+    let allPermissions = [];
+    const selectedPermissions = new Set();
+
+    async function loadModelInfo() {
+      const res = await fetch("/api/model-info");
+      const data = await res.json();
+      document.getElementById("model-status").innerHTML =
+        `<span class="dot"></span><span>local model ready · ${data.n_estimators} trees · ${data.n_features} features</span>`;
+      document.getElementById("stat-acc").textContent = (data.accuracy * 100).toFixed(1) + "%";
+      document.getElementById("stat-prec").textContent = (data.precision * 100).toFixed(1) + "%";
+      document.getElementById("stat-rec").textContent = (data.recall * 100).toFixed(1) + "%";
+      document.getElementById("stat-f1").textContent = (data.f_measure * 100).toFixed(1) + "%";
+
+      allPermissions = data.permissions;
+      renderPermissionPicker("");
+      renderInsights(data.top_features);
+      runSimulation();
+    }
+
+    function renderInsights(features) {
+      const maxW = features.length ? features[0].weight : 1;
+      const container = document.getElementById("insights-list");
+      container.innerHTML = features.map(f => {
+        const pct = ((f.weight / maxW) * 100).toFixed(1);
+        return `
+          <div class="feature-row">
+            <div class="feature-name" title="${f.name}">${f.name}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background: var(--red);"></div></div>
+            <div style="text-align:right; color: var(--cream-dim); font-variant-numeric: tabular-nums;">${(f.weight * 100).toFixed(2)}%</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // APK Scanner
+    const dropzone = document.getElementById("dropzone");
+    const apkInput = document.getElementById("apk-input");
+    const scanBtn = document.getElementById("scan-btn");
+    const selectedFileEl = document.getElementById("selected-file");
+    const scanError = document.getElementById("scan-error");
+    let currentFile = null;
+
+    function setFile(file) {
+      currentFile = file;
+      if (file) {
+        selectedFileEl.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+        scanBtn.disabled = false;
+      } else {
+        selectedFileEl.textContent = "no file selected";
+        scanBtn.disabled = true;
+      }
+      scanError.classList.add("hidden");
+    }
+
+    dropzone.addEventListener("click", () => apkInput.click());
+    apkInput.addEventListener("change", e => setFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+    });
+
+    scanBtn.addEventListener("click", async () => {
+      if (!currentFile) return;
+      scanBtn.disabled = true;
+      scanBtn.textContent = "analyzing...";
+      scanError.classList.add("hidden");
+
+      const form = new FormData();
+      form.append("file", currentFile);
+      try {
+        const res = await fetch("/api/scan", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Scan failed");
+        renderScanResult(data);
+      } catch (err) {
+        scanError.textContent = err.message;
+        scanError.classList.remove("hidden");
+      } finally {
+        scanBtn.disabled = false;
+        scanBtn.textContent = "analyze apk";
+      }
+    });
+
+    function renderScanResult(data) {
+      const card = document.getElementById("scan-result-card");
+      card.classList.remove("hidden");
+
+      const malPct = (data.malware_probability * 100).toFixed(1);
+      const benPct = (data.benign_probability * 100).toFixed(1);
+      const verdictEl = document.getElementById("scan-verdict");
+      verdictEl.className = "verdict " + (data.is_malware ? "danger" : "safe");
+      verdictEl.innerHTML = `
+        <div>
+          <div class="verdict-title">${data.is_malware ? "Malware Detected" : "Benign Application"}</div>
+          <div class="verdict-sub">${data.filename} · ${data.permissions_count} permissions analyzed</div>
+        </div>
+        <div class="prob-box">
+          <div class="prob-row">
+            <span>${data.is_malware ? "Malware Confidence" : "Benign Confidence"}</span>
+            <span>${data.is_malware ? malPct : benPct}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${data.is_malware ? malPct : benPct}%; background:${data.is_malware ? "var(--red-bright)" : "var(--safe)"};"></div>
+          </div>
+        </div>
+      `;
+
+      const m = data.metadata || {};
+      const metaItems = [
+        ["Package", m.package || "—"],
+        ["App Name", m.package_name || "—"],
+        ["Version", m.android_version_name || m.android_version_code || "—"],
+        ["SDK (Min / Target)", `${m.min_sdk_version || "—"} / ${m.target_sdk_version || "—"}`],
+        ["Components (Act / Svc / Rcv)", `${m.activities_count ?? 0} / ${m.services_count ?? 0} / ${m.receivers_count ?? 0}`],
+        ["Total Permissions", data.permissions_count]
+      ];
+      document.getElementById("scan-meta").innerHTML = metaItems.map(([k, v]) => `
+        <div class="meta-item"><div class="meta-k">${k}</div><div class="meta-v">${v}</div></div>
+      `).join("");
+
+      document.getElementById("known-count").textContent = data.known_permissions.length;
+      document.getElementById("known-perms").innerHTML = data.known_permissions.length
+        ? data.known_permissions.map(p =>
+            `<span class="perm-chip ${p.weight > 0.01 ? "weighted" : ""}" title="Importance: ${(p.weight * 100).toFixed(2)}%">${p.name}</span>`
+          ).join("")
+        : `<span style="color:var(--cream-dim); font-size:0.86rem;">None</span>`;
+
+      document.getElementById("custom-count").textContent = data.custom_permissions.length;
+      document.getElementById("custom-perms").innerHTML = data.custom_permissions.length
+        ? data.custom_permissions.map(p => `<span class="perm-chip">${p}</span>`).join("")
+        : `<span style="color:var(--cream-dim); font-size:0.86rem;">None</span>`;
+
+      const st = data.static_analysis || {};
+      const flags = data.security_flags || {};
+      const staticMeta = [
+        ["SHA-256", st.sha256 ? st.sha256.slice(0, 20) + "..." : "—"],
+        ["DEX Files / Strings", `${(st.dex_files || []).length} / ${(st.dex_strings_count || 0).toLocaleString()}`],
+        ["Debuggable", flags.debuggable ? "True (Risk)" : "False"],
+        ["Allow Backup", flags.allow_backup ? "True" : "False"],
+        ["Cleartext Traffic", flags.uses_cleartext_traffic === null || flags.uses_cleartext_traffic === undefined ? "Default" : (flags.uses_cleartext_traffic ? "True (Risk)" : "False")],
+        ["Signing Certs", (st.cert_files || []).length]
+      ];
+      document.getElementById("static-meta").innerHTML = staticMeta.map(([k, v]) => `
+        <div class="meta-item"><div class="meta-k">${k}</div><div class="meta-v" title="${k === 'SHA-256' ? (st.sha256 || '') : ''}">${v}</div></div>
+      `).join("");
+
+      const apis = st.suspicious_apis || [];
+      document.getElementById("api-count").textContent = apis.length;
+      document.getElementById("static-apis").innerHTML = apis.length
+        ? apis.map(a => `
+            <div class="api-card">
+              <div class="api-card-head">
+                <strong>${a.label}</strong>
+                <span class="badge badge-${a.severity}">${a.severity}</span>
+              </div>
+              <div class="perm-list" style="margin-top:0;">
+                ${a.matched_patterns.map(pat => `<span class="perm-chip sev-${a.severity}">${pat}</span>`).join("")}
+              </div>
+            </div>
+          `).join("")
+        : `<span style="color:var(--cream-dim); font-size:0.86rem;">No suspicious DEX API patterns detected.</span>`;
+
+      const netItems = [...(st.urls || []), ...(st.ips || [])];
+      document.getElementById("net-count").textContent = netItems.length;
+      document.getElementById("static-net").innerHTML = netItems.length
+        ? netItems.map(u => `<span class="perm-chip">${u}</span>`).join("")
+        : `<span style="color:var(--cream-dim); font-size:0.86rem;">None detected</span>`;
+
+      const nativeAndActions = [...(st.native_libs || []), ...(data.intent_actions || [])];
+      document.getElementById("native-count").textContent = nativeAndActions.length;
+      document.getElementById("static-native").innerHTML = nativeAndActions.length
+        ? nativeAndActions.map(item => `<span class="perm-chip">${item}</span>`).join("")
+        : `<span style="color:var(--cream-dim); font-size:0.86rem;">None detected</span>`;
+    }
+
+    // Permission Simulator
+    const permPicker = document.getElementById("perm-picker");
+    const permSearch = document.getElementById("perm-search");
+    const customPermInput = document.getElementById("custom-perm-input");
+
+    function renderPermissionPicker(filter) {
+      const q = filter.trim().toLowerCase();
+      const filtered = q ? allPermissions.filter(p => p.toLowerCase().includes(q)) : allPermissions;
+      permPicker.innerHTML = filtered.map(p => `
+        <label class="perm-option">
+          <input type="checkbox" value="${p}" ${selectedPermissions.has(p) ? "checked" : ""} />
+          <span>${p}</span>
+        </label>
+      `).join("");
+
+      permPicker.querySelectorAll("input[type=checkbox]").forEach(cb => {
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedPermissions.add(cb.value);
+          else selectedPermissions.delete(cb.value);
+          runSimulation();
+        });
+      });
+    }
+
+    permSearch.addEventListener("input", e => renderPermissionPicker(e.target.value));
+    customPermInput.addEventListener("input", () => runSimulation());
+
+    document.getElementById("preset-benign").addEventListener("click", () => {
+      selectedPermissions.clear();
+      ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.ACCESS_FINE_LOCATION"]
+        .forEach(p => { if (allPermissions.includes(p)) selectedPermissions.add(p); });
+      customPermInput.value = "";
+      renderPermissionPicker(permSearch.value);
+      runSimulation();
+    });
+
+    document.getElementById("preset-malware").addEventListener("click", () => {
+      selectedPermissions.clear();
+      [
+        "android.permission.WRITE_SMS",
+        "android.permission.READ_SMS",
+        "android.permission.INTERNET",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.GET_TASKS",
+        "android.permission.WAKE_LOCK"
+      ].forEach(p => { if (allPermissions.includes(p)) selectedPermissions.add(p); });
+      customPermInput.value = "com.evil.C2_COMMAND, com.evil.STEAL_DATA";
+      renderPermissionPicker(permSearch.value);
+      runSimulation();
+    });
+
+    document.getElementById("preset-clear").addEventListener("click", () => {
+      selectedPermissions.clear();
+      customPermInput.value = "";
+      renderPermissionPicker(permSearch.value);
+      runSimulation();
+    });
+
+    async function runSimulation() {
+      const custom = customPermInput.value.split(",").map(s => s.trim()).filter(Boolean);
+      const combined = [...selectedPermissions, ...custom];
+      const res = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ permissions: combined })
+      });
+      const data = await res.json();
+
+      const malPct = (data.malware_probability * 100).toFixed(1);
+      const verdict = document.getElementById("sim-verdict");
+      verdict.className = "verdict " + (data.is_malware ? "danger" : "safe");
+      document.getElementById("sim-title").textContent = data.is_malware ? "Malware" : "Benign";
+      document.getElementById("sim-sub").textContent =
+        `${data.num_of_permissions} permissions (${data.other_permission_count} custom/other)`;
+      document.getElementById("sim-mal-pct").textContent = malPct + "%";
+      const bar = document.getElementById("sim-mal-bar");
+      bar.style.width = malPct + "%";
+      bar.style.background = data.is_malware ? "var(--red-bright)" : "var(--safe)";
+
+      document.getElementById("sim-active-count").textContent = combined.length;
+      document.getElementById("sim-active-list").innerHTML = combined.length
+        ? combined.map(p => `<span class="perm-chip">${p}</span>`).join("")
+        : `<span style="color:var(--cream-dim); font-size:0.86rem;">None selected</span>`;
+    }
+
+    loadModelInfo();
+  </script>
+</body>
+</html>
